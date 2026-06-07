@@ -1,0 +1,93 @@
+name: CI
+
+# Continuous integration for GreenfieldScaffoldProbe.jl. Tests the package across the
+# configured Julia versions on Linux and macOS, plus a lower-bound (downgrade)
+# resolve. Every step configures an existing julia-actions tool — there is no
+# bespoke CI glue. `${{ ... }}` are GitHub Actions expressions; the only pack var
+# here is `1` (and `GreenfieldScaffoldProbe`), substituted at scaffold
+# time.
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - '*'
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  # Cancel superseded runs on a branch/PR; never cancel runs on the default branch.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Julia ${{ matrix.version }} - ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    # Nightly/prerelease Julia are opt-in (add them to `julia_versions`) and must
+    # never block the required run, so those cells are allowed to fail.
+    continue-on-error: ${{ matrix.version == 'nightly' || matrix.version == 'pre' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        version:
+          # One entry per Julia version in `julia_versions` (default `1` = the
+          # latest stable 1.x). The renderer expands the comma list, e.g.
+          # `julia_versions = "1, lts, nightly"` -> '1', 'lts', 'nightly'.
+          - '1'
+        os:
+          - ubuntu-latest
+          - macos-latest
+        # Architecture is intentionally left native: setup-julia picks the
+        # runner's arch. Do NOT pin x64 — macOS runners are arm64 (Apple silicon).
+    steps:
+      - uses: actions/checkout@v6
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: ${{ matrix.version }}
+      - uses: julia-actions/cache@v3
+      - uses: julia-actions/julia-buildpkg@v1
+      - uses: julia-actions/julia-runtest@v1
+      # Coverage is informational only: a summary is printed to the job log. We do
+      # NOT upload to a service, require a token, or gate on a threshold — so a
+      # fresh clone with no secrets still produces a green required run. This step
+      # can never fail CI.
+      - name: Coverage summary (informational)
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        run: |
+          julia --color=yes -e '
+            using Pkg
+            Pkg.activate(; temp = true)
+            Pkg.develop(PackageSpec(path = pwd()))
+            Pkg.add("LocalCoverage")
+            using LocalCoverage
+            cov = generate_coverage("GreenfieldScaffoldProbe"; run_test = false)
+            show(stdout, cov)
+            println()'
+
+  downgrade:
+    name: Downgrade compat (lower-bound resolve)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1'
+      # Verify the package still resolves and tests against the LOWER bounds of
+      # its runtime [compat] — the check the General registry's AutoMerge runs at
+      # registration. The test-only tools are skipped so their API churn at old
+      # versions doesn't mask the registration-relevant signal (`Test` is a stdlib,
+      # whose version tracks Julia and must be skipped).
+      - uses: julia-actions/julia-downgrade-compat@v2
+        with:
+          skip: Test,Aqua,JET,ExplicitImports,AllocCheck,Preferences
+      - uses: julia-actions/cache@v3
+      - uses: julia-actions/julia-buildpkg@v1
+      - uses: julia-actions/julia-runtest@v1
+        with:
+          coverage: false

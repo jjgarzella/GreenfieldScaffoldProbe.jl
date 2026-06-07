@@ -1,0 +1,17 @@
+# Documenter environment for GreenfieldScaffoldProbe.jl.
+#
+# Only Documenter is declared here: the package under test is added with
+# `Pkg.develop(PackageSpec(path = pwd()))` at build time (see
+# .github/workflows/Documentation.yml), which also resolves its dependencies, so
+# `using GreenfieldScaffoldProbe` in make.jl works without pinning a (gitignored)
+# Manifest. For a local docs build, develop the package once into this
+# environment first:
+#
+#     julia --project=docs -e 'using Pkg; Pkg.develop(PackageSpec(path = pwd())); Pkg.instantiate()'
+#     julia --project=docs docs/make.jl
+
+[deps]
+Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
+
+[compat]
+Documenter = "1"

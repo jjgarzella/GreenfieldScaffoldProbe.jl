@@ -1,0 +1,58 @@
+name: Documentation
+
+# Build the Documenter.jl docs for GreenfieldScaffoldProbe.jl. The build is hard-gated (a
+# docs error fails CI); deployment is best-effort and degrades gracefully when no
+# deploy credentials are configured, so a fresh clone still gets a green run.
+# Assumes the standard Documenter layout (docs/Project.toml + docs/make.jl).
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - '*'
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  actions: write        # let Documenter purge stale PR-preview caches
+  contents: write       # push the built docs to the gh-pages branch
+  pull-requests: read
+  statuses: write       # report the PR documentation-preview status
+
+jobs:
+  docs:
+    name: Build and deploy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1'
+      - uses: julia-actions/cache@v3
+      - name: Instantiate the docs environment
+        run: |
+          julia --project=docs --color=yes -e '
+            using Pkg
+            Pkg.develop(PackageSpec(path = pwd()))
+            Pkg.instantiate()'
+      # BUILD — hard-gated. No deploy credentials are placed in the environment, so
+      # Documenter's deploydocs detects it cannot deploy and skips: this step only
+      # builds the docs, and a build error fails the job.
+      - name: Build docs
+        run: julia --project=docs --color=yes docs/make.jl
+      # DEPLOY — best-effort. Only on pushes/tags (deploydocs is always a no-op on
+      # pull requests) and never allowed to fail the required run: a missing or
+      # misconfigured key must not turn CI red. With no DOCUMENTER_KEY/GITHUB_TOKEN
+      # configured, deploydocs is a graceful no-op.
+      - name: Deploy docs
+        if: github.event_name != 'pull_request'
+        continue-on-error: true
+        run: julia --project=docs --color=yes docs/make.jl
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DOCUMENTER_KEY: ${{ secrets.DOCUMENTER_KEY }}

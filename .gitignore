@@ -1,0 +1,20 @@
+# .gitignore for GreenfieldScaffoldProbe.jl — standard Julia package ignores.
+
+# Coverage output (`julia --code-coverage`); the CI coverage summary reads these.
+*.jl.cov
+*.jl.*.cov
+lcov.info
+
+# Allocation tracking (`julia --track-allocation`).
+*.jl.mem
+
+# Documenter build output.
+/docs/build/
+/docs/site/
+
+# Pkg manifests pin an exact dependency snapshot. A *library* ships only
+# Project.toml + [compat] and lets each downstream environment resolve its own
+# versions, so no Manifest is committed. (An *application* would commit these.)
+/Manifest.toml
+/docs/Manifest.toml
+/benchmark/Manifest.toml
