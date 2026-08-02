@@ -1,7 +1,7 @@
 name = "GreenfieldScaffoldProbe"
 uuid = "515a0640-f2a0-44b1-8e81-5f02184fa2c2"
-authors = ["GreenfieldScaffoldProbe contributors"]
 version = "0.1.0"
+authors = ["GreenfieldScaffoldProbe contributors"]
 
 [deps]
 DispatchDoctor = "8d63f2c5-f18a-4cf2-ba9d-b3f60fc568c8"
@@ -11,7 +11,7 @@ AllocCheck = "0.2"
 Aqua = "0.8"
 DispatchDoctor = "0.4"
 ExplicitImports = "1"
-JET = "0.11"
+JET = "0.11, 0.12"
 Preferences = "1"
 Test = "1"
 julia = "1.10"
